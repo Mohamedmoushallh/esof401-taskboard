@@ -1,0 +1,25 @@
+digraph architecture {
+  graph [bgcolor="white",pad=.15,nodesep=.34,ranksep=.53,rankdir=TB]
+  node [shape=box,style="rounded,filled",color="#23506d",fontname="Liberation Sans",fontsize=15,fillcolor="#eff5fa",margin="0.20,0.13"]
+  edge [fontname="Liberation Sans",fontsize=12,color="#44657b",fontcolor="#2d4e62",arrowsize=.8]
+  repo [label="GitHub repository"]
+  ci [label="GitHub Actions\nBuild, test, package"]
+  compose [label="Docker Compose\nCI runner or laptop"]
+  api [label="FastAPI   :8000\nTaskboard",fillcolor="#d4f1eb",color="#117c6b"]
+  db [label="SQLite\n/data/tasks.db"]
+  logs [label="JSON logs\nContainer output"]
+  client [label="Traffic script\nor API client"]
+  prom [label="Prometheus   :9090\n5 s scrape interval",fillcolor="#d4f1eb",color="#117c6b"]
+  graf [label="Grafana   :3000\nFour panels",fillcolor="#d4f1eb",color="#117c6b"]
+  {rank=same;repo;ci;compose}
+  {rank=same;client;api;db}
+  {rank=same;graf;prom;logs}
+  repo -> ci [label=" push "]
+  ci -> compose [label=" deploy "]
+  compose -> api [label=" start stack "]
+  client -> api [label=" HTTP "]
+  api -> db [dir=both,label=" SQL "]
+  api -> logs [label=" events "]
+  api -> prom [label=" /metrics samples "]
+  graf -> prom [dir=back,label=" PromQL results "]
+}

@@ -1,0 +1,10 @@
+groups:
+  - name: availability
+    rules:
+      - alert: TaskboardDown
+        expr: up{job="taskboard"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape Taskboard for 30 seconds"

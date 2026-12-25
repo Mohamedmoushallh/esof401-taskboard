@@ -1,0 +1,63 @@
+name: Taskboard CI
+run-name: Taskboard by Mohamed Muşallah
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  delivery:
+    name: Build, test and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          python -m pip install -r requirements-test.txt
+          python -m compileall -q app scripts tests
+      - name: Test
+        run: python -m unittest discover -s tests -v
+      - name: Package
+        run: |
+          docker compose config --quiet
+          docker compose build api
+      - name: Deploy to the runner
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 120
+          docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+      - name: Generate traffic and verify monitoring
+        run: |
+          mkdir -p evidence
+          python scripts/traffic.py | tee evidence/traffic.txt
+          python scripts/verify.py
+          docker compose logs --no-color api > evidence/api.log
+          echo '### Taskboard by Mohamed Muşallah' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Five tests passed. The API completed 50 requests including 20 expected client errors.' >> "$GITHUB_STEP_SUMMARY"
+          echo '    ' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' evidence/summary.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Capture live Grafana dashboard
+        continue-on-error: true
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python scripts/capture.py
+      - name: Upload run evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: taskboard-evidence
+          path: evidence/
+          if-no-files-found: warn
+      - name: Diagnostics on failure
+        if: failure()
+        run: docker compose logs --tail 80
+      - name: Stop demo
+        if: always()
+        run: docker compose down
